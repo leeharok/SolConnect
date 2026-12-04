@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/app_user.dart';
 import 'api_service.dart';
@@ -79,6 +81,7 @@ class ApiAuthService extends AuthService {
       nickname:
           (data['name'] as String?) ?? (data['nickname'] as String?) ?? '',
       role: role,
+      profileImageUrl: data['profileImageUrl'] as String?,
       schoolLevel: schoolLevel,
       schoolName: data['schoolName'] as String?,
       grade: (data['grade'] as num?)?.toInt(),
@@ -262,9 +265,79 @@ class ApiAuthService extends AuthService {
   }
 
   // 회원가입 마지막 단계: 프로필과 계정 정보를 서버에 한 번에 저장
+  bool _hasInfoChanges(AppUser a, AppUser b) =>
+      a.nickname != b.nickname ||
+      a.schoolLevel != b.schoolLevel ||
+      a.schoolName != b.schoolName ||
+      a.grade != b.grade ||
+      a.department != b.department ||
+      a.studentId != b.studentId ||
+      a.subjects.join(',') != b.subjects.join(',') ||
+      (a.bio ?? '') != (b.bio ?? '');
+
+  Future<void> _uploadProfileImage(XFile image) async {
+    final token = await getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw const AuthException('로그인이 필요해요.');
+    }
+
+    final extension = image.name.split('.').last.toLowerCase();
+    final mimeType = image.mimeType ??
+        switch (extension) {
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          _ => 'image/jpeg',
+        };
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiService.baseUrl}/api/auth/me/profile-image'),
+    )
+      ..headers['Authorization'] = 'Bearer $token'
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'image',
+          await image.readAsBytes(),
+          filename: image.name,
+          contentType: MediaType.parse(mimeType),
+        ),
+      );
+
+    final response = await http.Response.fromStream(
+      await _client.send(request).timeout(const Duration(seconds: 60)),
+    );
+    final data = _decodeResponse(response);
+
+    if (response.statusCode != 200 || data['success'] != true) {
+      throw AuthException(
+        data['message'] as String? ?? '프로필 사진 업로드에 실패했어요.',
+      );
+    }
+
+    _currentUser = _createAppUser(data['user'] as Map<String, dynamic>);
+    notifyListeners();
+  }
+
   @override
-  Future<void> saveProfile(AppUser user) async {
+  Future<void> saveProfile(AppUser user, {XFile? profileImage}) async {
     if (_pendingEmail == null || _pendingPassword == null) {
+      final current = _currentUser;
+
+      if (profileImage != null &&
+          current != null &&
+          !_hasInfoChanges(user, current)) {
+        try {
+          await _uploadProfileImage(profileImage);
+          return;
+        } on AuthException {
+          rethrow;
+        } catch (error) {
+          debugPrint('프로필 사진 업로드 오류: $error');
+          throw const AuthException('사진 업로드 중 서버 연결 오류가 발생했어요.');
+        }
+      }
+
       throw const AuthException(
         '새 회원가입 흐름이 아니에요. 프로필 수정 API는 별도로 연결해야 해요.',
       );
@@ -375,6 +448,14 @@ class ApiAuthService extends AuthService {
       _verifiedInviteCode = null;
 
       notifyListeners();
+
+      if (profileImage != null) {
+        try {
+          await _uploadProfileImage(profileImage);
+        } catch (error) {
+          debugPrint('프로필 사진 업로드 오류: $error');
+        }
+      }
     } on AuthException {
       rethrow;
     } catch (error) {

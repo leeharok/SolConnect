@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 
 class AppLogo extends StatelessWidget {
@@ -63,11 +66,36 @@ class LabeledField extends StatelessWidget {
 
 /// 원형 아바타 (디자인: 초록 테두리 + 사람 아이콘)
 class ProfileAvatar extends StatelessWidget {
-  const ProfileAvatar({super.key, this.size = 56});
+  const ProfileAvatar({
+    super.key,
+    this.size = 56,
+    this.imageUrl,
+    this.imageBytes,
+  });
   final double size;
+  final String? imageUrl;
+  final Uint8List? imageBytes;
 
   @override
   Widget build(BuildContext context) {
+    final icon = Icon(
+      Icons.person_outline_rounded,
+      size: size * 0.62,
+      color: AppColors.primary,
+    );
+    final url = imageUrl;
+
+    Widget child = icon;
+    if (imageBytes != null) {
+      child = Image.memory(imageBytes!, fit: BoxFit.cover);
+    } else if (url != null && url.isNotEmpty) {
+      child = Image.network(
+        url.startsWith('http') ? url : '${ApiService.baseUrl}$url',
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => icon,
+      );
+    }
+
     return Container(
       width: size,
       height: size,
@@ -76,11 +104,7 @@ class ProfileAvatar extends StatelessWidget {
         color: AppColors.white,
         border: Border.all(color: AppColors.primary, width: size / 24),
       ),
-      child: Icon(
-        Icons.person_outline_rounded,
-        size: size * 0.62,
-        color: AppColors.primary,
-      ),
+      child: ClipOval(child: SizedBox.expand(child: child)),
     );
   }
 }

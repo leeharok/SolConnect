@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_user.dart';
@@ -33,6 +36,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late final TextEditingController _studentId;
   late final TextEditingController _bio;
   late Set<String> _subjects;
+  XFile? _profileImage;
+  Uint8List? _profileImageBytes;
 
   bool _loading = false;
   bool _initialized = false;
@@ -53,6 +58,57 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _studentId = TextEditingController(text: _user.studentId);
     _bio = TextEditingController(text: _user.bio);
     _subjects = {..._user.subjects};
+  }
+
+  Future<void> _pickProfileImage() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.background,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined,
+                  color: AppColors.primary),
+              title: const Text('앨범에서 선택'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined,
+                  color: AppColors.primary),
+              title: const Text('카메라로 촬영'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 5 * 1024 * 1024) {
+        showError(context, '사진은 5MB 이하만 올릴 수 있어요.');
+        return;
+      }
+      setState(() {
+        _profileImage = image;
+        _profileImageBytes = bytes;
+      });
+    } catch (_) {
+      if (mounted) showError(context, '사진을 불러오지 못했어요.');
+    }
   }
 
   @override
@@ -103,7 +159,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               subjects: kSubjects.where(_subjects.contains).toList(),
               bio: _bio.text.trim(),
             );
-      await auth.saveProfile(updated);
+      await auth.saveProfile(updated, profileImage: _profileImage);
       if (widget.editing) {
         navigator.pop();
         if (mounted) {
@@ -147,7 +203,33 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               Center(
                 child: Column(
                   children: [
-                    const ProfileAvatar(size: 84),
+                    GestureDetector(
+                      onTap: _loading ? null : _pickProfileImage,
+                      child: Stack(
+                        children: [
+                          ProfileAvatar(
+                            size: 84,
+                            imageUrl: _user.profileImageUrl,
+                            imageBytes: _profileImageBytes,
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: AppColors.white, width: 2),
+                              ),
+                              child: const Icon(Icons.camera_alt_rounded,
+                                  size: 14, color: AppColors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(

@@ -4,6 +4,8 @@ require("dotenv/config");
 const prisma = require("../config/prisma");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const fs = require("fs");
+const path = require("path");
 
 // 공통 사용자 응답 데이터
 function formatUser(user) {
@@ -12,6 +14,7 @@ function formatUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    profileImageUrl: user.profileImageUrl,
     schoolLevel: user.schoolLevel,
     schoolName: user.schoolName,
     grade: user.grade,
@@ -361,9 +364,68 @@ async function getMe(req, res) {
   }
 }
 
+// 프로필 사진 업로드
+async function uploadProfileImage(req, res) {
+  if (!req.file) {
+    return res.status(400).json({
+      success: false,
+      message: "업로드할 사진을 선택해 주세요."
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.user.id
+      }
+    });
+
+    if (!user) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+
+      return res.status(404).json({
+        success: false,
+        message: "회원 정보를 찾을 수 없습니다."
+      });
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: {
+        id: user.id
+      },
+      data: {
+        profileImageUrl: `/uploads/profiles/${req.file.filename}`
+      }
+    });
+
+    if (user.profileImageUrl?.startsWith("/uploads/profiles/")) {
+      await fs.promises
+        .unlink(path.join(req.file.destination, path.basename(user.profileImageUrl)))
+        .catch(() => {});
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "프로필 사진이 변경되었습니다.",
+      user: formatUser(updatedUser)
+    });
+
+  } catch (error) {
+    console.error("프로필 사진 업로드 오류:", error);
+
+    await fs.promises.unlink(req.file.path).catch(() => {});
+
+    return res.status(500).json({
+      success: false,
+      message: "프로필 사진 업로드 중 서버 오류가 발생했습니다."
+    });
+  }
+}
+
 module.exports = {
   register,
   login,
   getMe,
+  uploadProfileImage,
   verifyInviteCode
 };

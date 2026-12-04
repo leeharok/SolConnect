@@ -34,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // 인사말
         Row(
           children: [
-            const ProfileAvatar(size: 56),
+            ProfileAvatar(size: 56, imageUrl: user.profileImageUrl),
             const SizedBox(width: 12),
             Expanded(
               child: Text.rich(

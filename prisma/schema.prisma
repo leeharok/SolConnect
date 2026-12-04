@@ -60,6 +60,8 @@ model User {
   passwordHash String
   role         UserRole
 
+  profileImageUrl String?
+
   // 멘티 프로필
   schoolLevel    SchoolLevel?
   schoolName     String?

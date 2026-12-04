@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_user.dart';
@@ -38,7 +39,7 @@ abstract class AuthService extends ChangeNotifier {
   /// 나주 지역 학교 재학 확인용 초대코드 검증 (멘티)
   Future<void> verifyInviteCode(String code);
 
-  Future<void> saveProfile(AppUser user);
+  Future<void> saveProfile(AppUser user, {XFile? profileImage});
 
   Future<void> logout();
 }
@@ -151,9 +152,13 @@ class MockAuthService extends AuthService {
   }
 
   @override
-  Future<void> saveProfile(AppUser user) async {
+  Future<void> saveProfile(AppUser user, {XFile? profileImage}) async {
     await _fakeDelay();
-    await _update(user);
+    await _update(
+      profileImage == null
+          ? user
+          : user.copyWith(profileImageUrl: profileImage.path),
+    );
   }
 
   @override

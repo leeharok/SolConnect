@@ -75,7 +75,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
           ),
           child: Row(
             children: [
-              const ProfileAvatar(size: 64),
+              ProfileAvatar(size: 64, imageUrl: user.profileImageUrl),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

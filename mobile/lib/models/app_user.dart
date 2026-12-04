@@ -23,6 +23,7 @@ class AppUser {
     required this.email,
     this.nickname = '',
     this.role,
+    this.profileImageUrl,
     this.schoolLevel,
     this.schoolName,
     this.grade,
@@ -37,6 +38,7 @@ class AppUser {
   final String email;
   final String nickname;
   final UserRole? role;
+  final String? profileImageUrl;
 
   // 멘티
   final SchoolLevel? schoolLevel;
@@ -63,6 +65,7 @@ class AppUser {
   AppUser copyWith({
     String? nickname,
     UserRole? role,
+    String? profileImageUrl,
     SchoolLevel? schoolLevel,
     String? schoolName,
     int? grade,
@@ -77,6 +80,7 @@ class AppUser {
       email: email,
       nickname: nickname ?? this.nickname,
       role: role ?? this.role,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
       schoolLevel: schoolLevel ?? this.schoolLevel,
       schoolName: schoolName ?? this.schoolName,
       grade: grade ?? this.grade,
@@ -93,6 +97,7 @@ class AppUser {
         'email': email,
         'nickname': nickname,
         'role': role?.name,
+        'profileImageUrl': profileImageUrl,
         'schoolLevel': schoolLevel?.name,
         'schoolName': schoolName,
         'grade': grade,
@@ -117,6 +122,7 @@ class AppUser {
       email: json['email'] as String,
       nickname: (json['nickname'] as String?) ?? '',
       role: byName(UserRole.values, json['role']),
+      profileImageUrl: json['profileImageUrl'] as String?,
       schoolLevel: byName(SchoolLevel.values, json['schoolLevel']),
       schoolName: json['schoolName'] as String?,
       grade: json['grade'] as int?,
